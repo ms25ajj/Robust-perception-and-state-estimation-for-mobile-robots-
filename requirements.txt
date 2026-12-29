@@ -1,0 +1,23 @@
+# Python 3.13.5 (environment used for WP2-WP5 on the analysis machine)
+# Versions read from the installed package metadata of wp2_methods/.venv
+numpy==2.5.5
+scipy==1.18.1
+matplotlib==3.11.2
+mcap==1.7.0
+mcap-ros2-support==0.7.0
+pytest==9.2.0
+# Transitive dependencies present in the same environment
+contourpy==1.4.0
+cycler==0.12.1
+fonttools==4.69.1
+iniconfig==2.3.1
+kiwisolver==1.5.1
+lz4==4.4.5
+packaging==26.4
+pillow==13.0.0
+pluggy==1.7.0
+pygments==2.21.0
+pyparsing==3.3.4
+python-dateutil==4.0.0
+tzdata==2026.6
+zstandard==0.26.0
