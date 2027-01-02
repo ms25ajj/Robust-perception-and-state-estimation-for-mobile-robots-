@@ -1,0 +1,121 @@
+{
+  "name": "WP2 frozen evaluation rules",
+  "version": "1.0.0",
+  "status": "FROZEN before any WP3 data are evaluated",
+  "frozen_on": "2026-12-22 (IST)",
+  "scope": "Offline evaluation of wheel odometry, IMU yaw-only / inertial baselines and LiDAR point-to-point ICP against simulator ground truth for TurtleBot3 Burger in Gazebo.",
+  "time": {
+    "time_base": "message header stamp (simulation time)",
+    "ordering": "sort every stream by header stamp with a stable sort; never use bag-log or arrival order",
+    "deduplication": "after sorting, keep the first occurrence (arrival order) of each identical header stamp so stamps are strictly increasing",
+    "cmd_vel_clock_check": "cmd_vel is usable only if >99% of its header stamps lie within the /odom header span +/- 5 s; otherwise it is treated as unavailable (moving_run_2 carries wall-clock epoch stamps on /cmd_vel)"
+  },
+  "association": {
+    "reference_topic": "/ground_truth/pose (default -> burger)",
+    "method": "linear interpolation of ground truth to each estimate timestamp",
+    "heading": "linear interpolation of unwrapped ground-truth yaw (planar equivalent of SLERP); errors wrapped afterwards",
+    "extrapolation": "none; estimate samples outside the ground-truth header span are excluded and counted",
+    "time_shift": "none",
+    "scaling": "none"
+  },
+  "rest_detection": {
+    "purpose": "select the IMU bias-estimation window from robot sensors only; ground truth is never used",
+    "primary_mode": "cmd_vel zero AND sensor stationarity, when /cmd_vel is present and on the simulation clock",
+    "fallback_mode": "sensor stationarity only (wheel odometry + IMU), when /cmd_vel is absent or not on the simulation clock (as in moving_run_2)",
+    "cmd_zero_tolerance": 0.000001,
+    "odom_abs_linear_mps": 0.005,
+    "odom_abs_angular_radps": 0.01,
+    "gyro_z_rolling_std_radps": 0.001,
+    "gyro_rolling_window_s": 0.5,
+    "min_duration_s": 2,
+    "window_selection": "earliest qualifying rest window",
+    "bias_estimate": "mean of gyro z, accel x and accel y over IMU samples inside the selected window",
+    "no_window_policy": "bias set to zero and reported as unavailable",
+    "legacy_comparison": "legacy ground-truth-speed window (GT start to first GT speed > 0.01 m/s) is recomputed for transparent comparison only"
+  },
+  "tilt_flag": {
+    "threshold_deg": 5,
+    "rule": "sample flagged when |roll| > 5.0 deg OR |pitch| > 5.0 deg",
+    "sources": [
+      "IMU orientation quaternion",
+      "ground-truth orientation (when available)"
+    ],
+    "reported": [
+      "triggered",
+      "flagged sample count and fraction",
+      "onset sim timestamp and elapsed time",
+      "peak |roll|",
+      "peak |pitch|"
+    ],
+    "filtering": "flagged samples are NOT removed from primary full-run metrics",
+    "level_segment_metrics": "when the flag triggers, metrics over samples not flagged by ground-truth tilt are reported alongside, using the full-run alignment (errors accumulated during tilted intervals are carried over)"
+  },
+  "angles": {
+    "wrap": "wrap_to_pi maps every angle to (-pi, pi]",
+    "applies_to": [
+      "yaw errors",
+      "yaw increments",
+      "heading RMSE",
+      "RPE rotation"
+    ],
+    "unit_test": "+179 deg vs -179 deg must give 2 deg, not 358 deg"
+  },
+  "lidar_icp": {
+    "variant": "2D point-to-point ICP, scan-to-scan, identity initialisation (no motion prior)",
+    "reference_policy": "most recent accepted scan",
+    "failed_pair_handling": "identity increment (pose held), pair counted as failed, scan kept in the trajectory",
+    "downsample_step": 4,
+    "min_finite_points": 30,
+    "min_inliers": 30,
+    "max_correspondence_distance_m": 0.25,
+    "max_iterations": 20,
+    "convergence_translation_m": 0.0001,
+    "convergence_rotation_rad": 0.0001,
+    "convergence_rmse_change_m": 0.000001,
+    "max_residual_m": 0.1,
+    "max_step_translation_m": 0.5,
+    "max_step_rotation_rad": 0.7853981633974483,
+    "failure_reasons": [
+      "insufficient_finite_points",
+      "insufficient_inliers",
+      "not_converged_max_iterations",
+      "nonfinite_residual",
+      "residual_above_limit",
+      "excessive_step_jump"
+    ],
+    "reported": [
+      "total_scans",
+      "attempted_pairs",
+      "converged_pairs",
+      "failed_pairs",
+      "failure_reasons",
+      "coverage_pct"
+    ],
+    "coverage_definition": "coverage_pct = 100 * converged_pairs / attempted_pairs; attempted_pairs = total_scans - 1",
+    "lever_arm_base_scan_to_base_footprint_m": [
+      -0.032,
+      0
+    ]
+  },
+  "metrics": {
+    "primary": {
+      "name": "initial-pose-aligned error",
+      "definition": "each trajectory expressed in its own first associated pose; planar Euclidean position error and wrapped heading error",
+      "reported": [
+        "position RMSE, mean, median, max, final (m)",
+        "heading RMSE, mean abs, max abs, final (deg)"
+      ]
+    },
+    "secondary": {
+      "se2_aligned_ate": "2D rigid Umeyama/Kabsch alignment without scaling over the full associated trajectory; ATE position RMSE/mean/median/max and heading RMSE after alignment",
+      "rpe": "relative pose error over 1 s and 5 s intervals; translation and rotation RMSE"
+    }
+  },
+  "estimators": {
+    "wheel_odometry": "/odom pose (odom -> base_footprint)",
+    "imu_gyro_heading": "trapezoidal integration of bias-corrected gyro z",
+    "imu_accel_position": "planar strapdown double integration of bias-corrected accelerometer, rotated by gyro heading, gravity removed assuming level ground, zero initial velocity",
+    "imu_quaternion_heading": "yaw of the published IMU orientation quaternion (reported separately; may be simulator-derived)",
+    "lidar_icp": "see lidar_icp"
+  }
+}
